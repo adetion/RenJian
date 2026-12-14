@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "note": "画师资产接入清单；文件放在本目录，文件名与 key 对应。缺省时前端回退到 assets/generated 的程序化资产。",
+  "assets": {
+    "hudFrame": "",
+    "dialogueFrame": "",
+    "portraitFrame": "",
+    "sceneIllustration": "",
+    "portraits": {}
+  }
+}

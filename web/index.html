@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+<meta name="theme-color" content="#f5f1e8" />
+<title>人间 · The Mortal World</title>
+<meta name="description" content="《人间》是一款中英双语、历史人生模拟 MUD：从第一世降生开始，经历年龄、家族、婚配、生计、相遇与轮回。" />
+<meta property="og:type" content="website" />
+<meta property="og:title" content="人间 · The Mortal World" />
+<meta property="og:description" content="中英双语历史人生模拟 MUD。一天一局，过完一个真实之人的一生。" />
+<meta property="og:image" content="https://renjian.wop.cc/icons/icon-512.png" />
+<meta property="og:url" content="https://renjian.wop.cc/" />
+<meta name="twitter:card" content="summary" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+
+<link rel="manifest" href="manifest.webmanifest" />
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+<link rel="stylesheet" href="styles.css?v=0.3.374" />
+</head>
+<body>
+  <div class="paper-texture" aria-hidden="true"></div>
+  <div class="world-backdrop" aria-hidden="true"><img class="world-backdrop-img" src="assets/ink-mountains.svg" alt="" /></div>
+  <canvas id="ambientCanvas" class="ambient-canvas" aria-hidden="true"></canvas>
+  <canvas id="ambientGL" class="ambient-canvas ambient-gl" aria-hidden="true"></canvas>
+  <div class="game-mode-bg" id="gameModeBg" hidden aria-hidden="true"><img id="gameModeBgImg" src="assets/scenes/portrait_pre_qin.svg" alt="" /></div>
+  <img id="gameSprite" class="game-sprite" hidden src="assets/portraits/large_adult_male.svg" alt="" />
+  <div id="app" class="app">
+    <!-- 顶部时间条 -->
+    <header class="topbar">
+      <div class="topbar-row">
+        <span class="brand"><svg class="brand-logo" viewBox="0 0 100 100" aria-hidden="true"><path d="M23 84V42C23 25 35 14 50 14C65 14 77 25 77 42V84" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"/><path d="M16 84H84" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" opacity=".55"/><circle cx="50" cy="52" r="10.5" fill="#9d3a2c"/></svg><span class="brand-text">人间</span></span>
+        <button class="lang-btn no-translate" id="langBtn" aria-label="切换语言" data-no-translate translate="no">中/EN</button>
+        <button class="lang-btn" id="accountBtn" aria-label="账号">账号</button>
+        <button class="lang-btn overlay-theme-btn no-translate" id="overlayThemeBtn" aria-label="切换初始页配色" data-no-translate translate="no" hidden>素</button>
+        <span class="clock" id="clockLabel">——</span>
+      </div>
+      <div class="topbar-row sub">
+        <span id="placeLabel">——</span>
+        <span id="nextLabel" class="muted"></span>
+      </div>
+      <div id="activityStrip" class="activity-strip" hidden></div>
+      <div class="hero-strip" id="heroStrip" hidden>
+        <img id="heroPortrait" class="hero-portrait" src="assets/portraits/adult_male.svg" alt="" />
+        <span id="heroName">——</span>
+        <span id="heroMeta" class="hero-meta">——</span>
+        <span id="heroPlace" class="hero-place"></span>
+      </div>
+    </header>
+
+    <!-- 手游模式 HUD -->
+    <section id="gameHud" class="game-hud" hidden aria-label="人物状态">
+      <img id="gameHudPortrait" class="game-hud-portrait" src="assets/portraits/adult_male.svg" alt="" />
+      <div class="game-hud-body">
+        <div class="game-hud-line"><b id="gameHudName">——</b><span id="gameHudMeta">——</span></div>
+        <div class="game-hud-bars"><i id="gameHudFatigue"></i><small id="gameHudFatigueText">精神</small></div>
+        <span id="gameHudClock" class="game-hud-clock">——</span>
+      </div>
+      <span id="gameHudPlace" class="game-hud-place" hidden>——</span>
+      <div id="goalTracker" class="goal-tracker" hidden><span class="goal-tracker-label">未尽</span><span id="goalTrackerText" class="goal-tracker-text">——</span></div>
+    </section>
+    <div id="localProfile" class="local-profile" hidden>
+      <span id="localTerrain" class="local-terrain">——</span>
+      <span id="localDistrict" class="local-terrain local-district" hidden>——</span>
+      <span id="localCustoms" class="local-customs"></span>
+      <button type="button" id="lifeStoryBtn" class="local-institution">生平</button>
+      <button type="button" id="codexBtn" class="local-institution">风物</button>
+      <button type="button" id="institutionBtn" class="local-institution">制度</button>
+    </div>
+
+    <!-- 主阅读区 -->
+    <main class="scroller" id="scroller" aria-live="polite">
+      <section class="scene-stage" id="sceneStage" hidden inert>
+        <canvas id="worldStageCanvas" class="world-stage-canvas"></canvas>
+        <div class="scene-stage-caption"><span>世界舞台</span><button type="button" class="stage-place-link" id="sceneStagePlace">——</button><button type="button" class="stage-weather-link" id="sceneStageWeather"></button><button type="button" class="stage-actor-link" id="sceneStageActors" hidden></button></div>
+        <div class="scene-stage-controls"><button type="button" id="stageModeBtn" aria-label="切换舞台模式">展开</button><button type="button" id="stageMapBtn" aria-label="打开天下舆图">舆图</button></div>
+        <div class="stage-hud" id="stageHud" aria-live="polite">
+          <div class="stage-feed" id="stageFeed"></div>
+        </div>
+      </section>
+      <div class="scene-illustration" id="sceneIllustration" aria-hidden="true"><img src="assets/scenes/pre_qin.svg" alt="" /></div>
+      <div class="dialogue-speaker" id="dialogueSpeaker" hidden><img id="dialogueSpeakerAvatar" class="dialogue-speaker-avatar" src="assets/portraits/adult_male.svg" alt="" /><b id="dialogueSpeakerName"></b><span id="dialogueSpeakerMeta"></span></div>
+      <section class="scene" id="scene"></section>
+      <div class="new-text-hint" id="newTextHint" hidden>有新文本 ↓</div>
+    </main>
+
+    <!-- 动作胶囊 + 输入 -->
+    <footer class="bottombar">
+      <p id="socialLock" class="social-lock" hidden></p>
+      <p id="exhaustedNotice" class="exhausted-notice" hidden></p>
+      <div class="chips" id="chips" role="list"></div>
+      <form class="composer" id="composer">
+        <input id="input" class="input" type="text" autocomplete="off"
+               placeholder="你要做什么？" aria-label="输入命令" enterkeyhint="send" />
+        <button type="button" class="action-fab" id="actionFab" aria-label="打开动作">✦</button>
+        <button class="send" type="submit" aria-label="发送">›</button>
+        <button type="button" class="nav-fab" id="navFab" aria-label="展开册页" aria-expanded="false">☰</button>
+      </form>
+      <nav class="tabs" id="tabs" aria-label="人生册页">
+        <button data-book="now" class="tab active" aria-label="当下">
+          <svg class="tab-ico" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="8.2" r="3.1" class="ico-accent"/><path d="M3.2 16.2c1.8-1.9 4-2.8 6.8-2.8s5 .9 6.8 2.8"/><path d="M10 2.5v1.8M4.8 4.8l1.3 1.3M15.2 4.8l-1.3 1.3"/></svg>
+          <span class="tab-label">当下</span>
+        </button>
+        <button data-book="family" class="tab" aria-label="家谱">
+          <svg class="tab-ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 17.5v-5.2"/><path d="M10 12.3c-2.8 0-4.8-1.7-4.8-4.1M10 12.3c2.8 0 4.8-1.7 4.8-4.1"/><circle cx="5.2" cy="6.6" r="1.7" class="ico-accent"/><circle cx="14.8" cy="6.6" r="1.7"/><circle cx="10" cy="17.5" r="1.2" class="ico-accent"/></svg>
+          <span class="tab-label">家谱</span>
+        </button>
+        <button data-book="relations" class="tab" aria-label="关系">
+          <svg class="tab-ico" viewBox="0 0 20 20" aria-hidden="true"><circle cx="7.4" cy="10" r="4.2"/><circle cx="12.6" cy="10" r="4.2"/><path d="M10 6.6v6.8" class="ico-accent"/></svg>
+          <span class="tab-label">关系</span>
+        </button>
+        <button data-book="chronicle" class="tab" aria-label="史册">
+          <svg class="tab-ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 5.2C8.1 4 6.2 3.5 4 3.7v12c2.2-.2 4.1.3 6 1.5 1.9-1.2 3.8-1.7 6-1.5v-12c-2.2-.2-4.1.3-6 1.5z"/><path d="M10 5.2v12"/><path d="M13.8 5.2v4.6" class="ico-accent"/></svg>
+          <span class="tab-label">史册</span>
+        </button>
+        <button data-book="bag" class="tab" aria-label="行囊">
+          <svg class="tab-ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M6.1 9.1h7.8l1.2 8.2H4.9z"/><path d="M7.4 9.1V7.6a2.6 2.6 0 0 1 5.2 0v1.5"/><path d="M4 12.3h12"/><path d="M10 12.3v2.2" class="ico-accent"/></svg>
+          <span class="tab-label">行囊</span>
+        </button>
+        <button data-book="memory" class="tab" aria-label="宿忆">
+          <svg class="tab-ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M13.8 12.6A5.6 5.6 0 1 1 9 4.1a4.3 4.3 0 0 0 4.8 8.5z"/><path d="M15.2 4.1l.5 1.3 1.3.5-1.3.5-.5 1.3-.5-1.3-1.3-.5 1.3-.5z" class="ico-accent"/></svg>
+          <span class="tab-label">宿忆</span>
+        </button>
+        <button data-book="society" class="tab" aria-label="世相">
+          <svg class="tab-ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M3.2 16.4h13.6"/><path d="M5.2 16.4V9.3L10 5.9l4.8 3.4v7.1"/><path d="M8.3 16.4v-4.2h3.4v4.2"/><path d="M3.5 8.3h13" class="ico-accent"/></svg>
+          <span class="tab-label">世相</span>
+        </button>
+        <button data-book="world" class="tab tab-world" aria-label="天下">
+          <svg class="tab-ico" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.2"/><path d="M2.8 10h14.4M10 2.8c2.2 2.1 3.3 4.5 3.3 7.2S12.2 15.1 10 17.2M10 2.8C7.8 4.9 6.7 7.3 6.7 10s1.1 5.1 3.3 7.2"/><circle cx="13.8" cy="5.6" r="1.15" class="ico-accent"/></svg>
+          <span class="tab-label">天下</span>
+        </button>
+        <button data-book="market" class="tab tab-market" aria-label="市井">
+          <svg class="tab-ico" viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="11.2" r="5.6"/><rect x="7.8" y="10" width="2.4" height="2.4" rx=".3"/><circle cx="15.6" cy="5.2" r="1.8" class="ico-accent"/></svg>
+          <span class="tab-label">市井</span>
+        </button>
+        <button data-book="settings" class="tab tab-settings" aria-label="设定">
+          <svg class="tab-ico" viewBox="0 0 20 20" aria-hidden="true"><rect x="4.6" y="5.2" width="10.8" height="10.8" rx="1"/><path d="M7.4 8.2h5.2M7.4 11h5.2M7.4 13.8h3.2"/><path d="M10 2v2" class="ico-accent"/></svg>
+          <span class="tab-label">设定</span>
+        </button>
+        <button type="button" class="tab quick-tab" data-quick="life" aria-label="生平"><span class="quick-glyph">生</span><span class="tab-label">生平</span></button>
+        <button type="button" class="tab quick-tab" data-quick="codex" aria-label="风物"><span class="quick-glyph">物</span><span class="tab-label">风物</span></button>
+        <button type="button" class="tab quick-tab" data-quick="institutions" aria-label="制度"><span class="quick-glyph">制</span><span class="tab-label">制度</span></button>
+        <button type="button" class="tab quick-tab" data-quick="worldmap" aria-label="天下舆图"><span class="quick-glyph">图</span><span class="tab-label">舆图</span></button>
+      </nav>
+    </footer>
+
+    <!-- 大幅人物立绘 -->
+    <div class="portrait-modal" id="portraitModal" hidden>
+      <div class="portrait-modal-card" role="dialog" aria-modal="true" aria-label="人物">
+        <button class="portrait-modal-close" id="portraitModalClose" aria-label="关闭">✕</button>
+        <div class="portrait-modal-art"><img id="portraitLarge" src="assets/portraits/large_adult_male.svg" alt="" /></div>
+        <div class="portrait-modal-info">
+          <div class="portrait-modal-kicker">本我</div>
+          <h2 id="portraitModalName">——</h2>
+          <p id="portraitModalMeta">——</p>
+          <p id="portraitModalPlace">——</p>
+          <p class="muted">代码生成立绘 · 非商业美术资产</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- 底部抽屉：六本册子 + 市井 -->
+    <div class="drawer-backdrop" id="backdrop" hidden></div>
+    <aside class="drawer" id="drawer" hidden aria-modal="true" role="dialog">
+      <div class="drawer-handle" id="drawerHandle" aria-label="拖动关闭"></div>
+      <header class="drawer-head">
+        <h2 id="drawerTitle">当下</h2>
+        <button class="close" id="drawerClose" aria-label="关闭">✕</button>
+      </header>
+      <div class="drawer-body" id="drawerBody"></div>
+    </aside>
+
+    <!-- 朗读跟随条：当前读到的字实时高亮 -->
+    <section class="tts-follow" id="ttsFollow" hidden aria-live="polite">
+      <div class="tts-follow-head">
+        <span id="ttsFollowLabel">朗读</span>
+        <div class="tts-follow-actions">
+          <button class="tts-follow-btn" id="ttsFollowPlay" type="button">继续</button>
+          <button class="tts-follow-btn" id="ttsFollowStop" type="button">停止</button>
+        </div>
+      </div>
+      <div class="tts-follow-text" id="ttsFollowText"></div>
+      <div class="tts-follow-progress"><i id="ttsFollowBar"></i></div>
+      <audio id="ttsPlayer" controls playsinline preload="none"></audio>
+    </section>
+
+    <!-- 人物卡浮层 -->
+    <div class="popover" id="popover" hidden></div>
+
+    <!-- 降生 / 初始化屏 -->
+    <section class="overlay" id="overlay">
+      <div class="overlay-art" aria-hidden="true">
+        <div class="overlay-stars"></div>
+        <span class="moon"></span>
+        <span class="cloud c1"></span>
+        <span class="cloud c2"></span>
+        <span class="mountain m1"></span>
+        <span class="mountain m2"></span>
+        <span class="mountain m3"></span>
+        <div class="bamboo-wing bamboo-left"><span>周道如砥</span><span>其直如矢</span><span>君子所履</span><span>小人所视</span></div>
+        <div class="bamboo-wing bamboo-right"><span>昔我往矣</span><span>杨柳依依</span><span>今我来思</span><span>雨雪霏霏</span></div>
+        <div class="bronze-ding">
+          <svg viewBox="0 0 220 160" role="presentation">
+            <defs>
+              <linearGradient id="bronzeGrad" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stop-color="#c9a86a" stop-opacity=".85"/>
+                <stop offset=".45" stop-color="#7f6a45" stop-opacity=".9"/>
+                <stop offset="1" stop-color="#3d5a4c" stop-opacity=".9"/>
+              </linearGradient>
+              <pattern id="lei" width="18" height="18" patternUnits="userSpaceOnUse">
+                <path d="M2 2h6v6H2zM10 8h5v5h-5z" fill="none" stroke="#d7bd86" stroke-width=".7" opacity=".65"/>
+                <path d="M2 14h5v2H2zM14 2h2v6h-2z" fill="#d7bd86" opacity=".35"/>
+              </pattern>
+            </defs>
+            <path d="M55 34h110l-8 18H63z" fill="url(#bronzeGrad)" stroke="#d7bd86" stroke-width="1"/>
+            <path d="M60 52h100l-9 58H69z" fill="url(#bronzeGrad)" stroke="#d7bd86" stroke-width="1"/>
+            <path d="M70 58h80v46H70z" fill="url(#lei)" opacity=".8"/>
+            <path d="M46 34c0-8 8-14 16-14h96c8 0 16 6 16 14" fill="none" stroke="#d7bd86" stroke-width="1.2"/>
+            <path d="M80 110v14M140 110v14" stroke="#d7bd86" stroke-width="2"/>
+            <path d="M74 124h72" stroke="#d7bd86" stroke-width="2"/>
+            <circle cx="110" cy="44" r="3" fill="#d7bd86" opacity=".8"/>
+          </svg>
+        </div>
+        <div class="censer-smoke"><span></span><span></span><span></span></div>
+        <svg class="ink-brush ink-brush-a" viewBox="0 0 600 300" aria-hidden="true">
+          <path d="M40 210 C130 150 160 245 250 190 C330 140 390 225 560 120" />
+          <path d="M120 245 C180 205 240 260 330 215 C400 180 470 220 540 180" />
+        </svg>
+        <svg class="ink-brush ink-brush-b" viewBox="0 0 500 300" aria-hidden="true">
+          <path d="M60 80 C145 120 170 55 260 95 C340 130 390 80 470 125" />
+        </svg>
+      </div>
+      <div class="curtain" id="curtain" aria-hidden="true">
+        <div class="curtain-leaf left"></div>
+        <div class="curtain-leaf right"></div>
+        <div class="curtain-seal">世</div>
+      </div>
+      <div class="overlay-inner" data-era="pre_qin">
+        <div class="overlay-emblem" aria-label="人间"><svg class="overlay-logo" viewBox="0 0 100 100" role="img" aria-label="人间"><path d="M23 84V42C23 25 35 14 50 14C65 14 77 25 77 42V84" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><path d="M16 84H84" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" opacity=".5"/><circle cx="50" cy="52" r="10.5" fill="#b85a4b"/></svg></div>
+        <div class="arrival-card" id="arrivalCard" hidden>
+          <div class="arrival-seal">末</div>
+          <p class="arrival-title" id="arrivalTitle">上古·创世纪</p>
+          <p class="arrival-line" id="arrivalLine">上古纪元正在退去；新纪元将启。</p>
+          <div class="arrival-actions">
+            <button class="ghost-btn" id="arrivalExplore" type="button">追忆上古纪元</button>
+            <button class="ghost-btn" id="arrivalEnter" type="button">入世</button>
+          </div>
+        </div>
+        <p class="verse">周成王三年</p>
+        <p class="hint" id="overlayHint">天地玄黄 · 汝其临凡</p>
+        <div class="auth-entry" id="authEntry">
+          <button class="ghost-btn" id="loginBtn" type="button">已有账号？登录</button>
+        </div>
+        <div class="guide-entry">
+          <button class="guide-link" id="guideBtn" type="button">初入人间 · 全攻略</button>
+        </div>
+        <div class="birth-flow" id="birthFlow" hidden>
+        <div class="birth-account" id="birthAccountFields">
+          <div class="birth-account-head">
+            <span class="birth-seal">籍</span>
+            <div><b>入世户籍</b><small>注册后此身可跨设备归来；也可留空以游客身份降生</small></div>
+          </div>
+          <div class="ba-section-head"><span>凭 证</span><i></i></div>
+          <div class="birth-account-grid">
+            <label class="ba-field"><span>账号</span><input id="regUsername" maxlength="32" autocomplete="username" placeholder="6—32 位，用于登录" /></label>
+            <label class="ba-field"><span>密码</span><span class="pwd-wrap"><input id="regPassword" type="password" maxlength="128" autocomplete="new-password" placeholder="至少 8 位，含字母和数字" /><button type="button" class="field-eye" data-eye="regPassword" aria-label="显示密码" aria-pressed="false" title="显示密码"><svg class="eye-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.4-6.5 9.5-6.5S21.5 12 21.5 12s-3.4 6.5-9.5 6.5S2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/><path d="M4 4l16 16"/></svg><svg class="eye-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.4-6.5 9.5-6.5S21.5 12 21.5 12s-3.4 6.5-9.5 6.5S2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/></svg></button></span></label>
+          </div>
+          <div class="pwd-strength" id="pwdStrength"><i></i><i></i><i></i><em id="pwdStrengthText">未填写</em></div>
+          <div class="birth-account-grid">
+            <label class="ba-field"><span>确认密码</span><input id="regConfirm" type="password" maxlength="128" autocomplete="new-password" placeholder="再写一次" /></label>
+            <label class="ba-field"><span>记忆码 <i>可选</i></span><input id="regMemory" maxlength="160" placeholder="一句能让你想起密码的话" /></label>
+          </div>
+          <details class="ba-more"><summary>邮箱 / 手机号（可选）</summary>
+            <div class="birth-account-grid">
+              <label class="ba-field"><span>邮箱</span><input id="regEmail" type="email" maxlength="160" autocomplete="email" placeholder="用于找回" /></label>
+              <label class="ba-field"><span>手机号</span><input id="regPhone" maxlength="32" autocomplete="tel" placeholder="用于找回" /></label>
+            </div>
+          </details>
+          <p class="auth-error" id="regError" hidden></p>
+          <p class="ba-note">注册成功后会生成一次性恢复码，请在降生后抄下。</p>
+        </div>
+        <div class="ba-section-head"><span>此 身</span><i></i></div>
+        <div class="gender-choice" id="genderChoice" role="group" aria-label="选择性别">
+          <button class="gender-btn" data-gender="male" type="button">男</button>
+          <button class="gender-btn" data-gender="female" type="button">女</button>
+        </div>
+        <p class="tiny" id="genderHint">先选择此世性别，天命不可重掷。</p>
+        <div class="ba-section-head" id="worldSectionHead"><span>世 界</span><i></i></div>
+        <div class="realm-choice" id="realmChoice" role="group" aria-label="选择世界">
+          <button type="button" class="realm-btn selected" data-realm="public"><b>共世 · 当前世界</b><small>共享世界：与全服同历，可遇众人</small></button>
+          <button type="button" class="realm-btn" data-realm="private"><b>穿越 · 自选朝代</b><small>穿越时间线：从所选朝代开始，独立于共世</small></button>
+        </div>
+        <div class="private-dynasty-wrap" id="privateDynastyWrap" hidden>
+          <label class="tiny" for="dynastySelect">穿越朝代</label>
+          <div class="dynasty-picker" id="dynastyPicker">
+            <button class="dynasty-trigger" id="dynastyTrigger" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="穿越朝代">
+              <span id="dynastyTriggerText">唐</span><i aria-hidden="true"></i>
+            </button>
+            <select id="dynastySelect" class="premise-input" aria-label="穿越朝代">
+<option value="western_zhou">西周</option><option value="spring_autumn">春秋</option><option value="warring_states">战国</option>
+<option value="qin">秦</option><option value="western_han">西汉</option><option value="xin">新莽</option><option value="eastern_han">东汉</option>
+<option value="cao_wei">曹魏</option><option value="shu_han">蜀汉</option><option value="dong_wu">东吴</option><option value="three_kingdoms">三国（合称）</option>
+<option value="western_jin">西晋</option><option value="eastern_jin">东晋</option><option value="sixteen_kingdoms">十六国</option><option value="northern_southern">南北朝（合称）</option>
+<option value="southern_dynasties">南朝</option><option value="northern_dynasties">北朝</option><option value="sui">隋</option><option value="tang" selected>唐</option>
+<option value="five_dynasties">五代十国（合称）</option><option value="five_only">五代</option><option value="ten_kingdoms">十国</option>
+<option value="northern_song">北宋</option><option value="liao">辽</option><option value="western_xia">西夏</option><option value="jin">金</option>
+<option value="southern_song">南宋</option><option value="yuan">元</option><option value="ming">明</option><option value="qing">清</option><option value="republic">民国</option>
+            </select>
+            <div class="dynasty-menu" id="dynastyMenu" role="listbox" aria-label="穿越朝代候选" hidden></div>
+          </div>
+          <p class="tiny" id="dynastyWarning" hidden>穿越与共世互不相通：每一世的轮回只与同朝代玩家来往，不进入共世。</p>
+        </div>
+        <div class="premise-wrap">
+          <input id="premiseInput" class="premise-input" maxlength="160" autocomplete="off" placeholder="一句话降生：我想做乱世里的医女……" />
+          <button class="ghost-btn" id="premiseBirth" type="button">以此念降生</button>
+        </div>
+        <div class="birth-claim" id="birthClaim">
+          <div class="ba-section-head"><span>认 领 · 投生为某家之子</span><i></i></div>
+          <div class="birth-account-grid">
+            <label class="ba-field"><span>邀请码</span><input id="offerCode" maxlength="64" autocomplete="off" placeholder="被邀请？填入邀请码" /></label>
+          </div>
+          <div class="claim-actions"><button class="ghost-btn" id="offerLookup" type="button">查找邀请</button><button class="ghost-btn" id="offerClear" type="button" hidden>取消认领</button></div>
+          <div class="open-offers" id="openOffers"></div>
+          <p class="claim-summary" id="offerSummary" hidden></p>
+        </div>
+        <button class="primary" id="startBtn" disabled>降生</button>
+        <button class="ghost-btn" id="spectateBtn" type="button">先做游魂，旁观一段人生</button>
+        <button class="ghost-btn" id="recoverBtn" type="button">已有恢复码？</button>
+        <p class="tiny" id="overlayTiny">建议竖屏、单手使用；天命不可重掷。不可指定历史名人；若点名，只会成为本乡小人物。</p>
+        </div>
+        <div class="spectate-panel" id="spectatePanel" hidden>
+          <div class="spectate-head"><b>游魂所见</b><button class="close" id="spectateClose" aria-label="关闭游魂">×</button></div>
+          <div class="spectate-body" id="spectateBody"></div>
+        </div>
+        <footer class="initial-footer no-translate" data-no-translate translate="no" aria-label="版权与备案信息">
+          <span>© 北京点通美丽文化传播有限公司</span>
+          <span class="initial-footer-dot" aria-hidden="true">·</span>
+          <a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">京ICP备2025155989号</a>
+        </footer>
+      </div>
+    </section>
+  </div>
+  <script type="importmap">
+    {
+      "imports": {
+        "three/webgpu": "./vendor/three/three.webgpu.min.js",
+        "three/tsl": "./vendor/three/three.tsl.min.js"
+      }
+    }
+  </script>
+  <script type="module" src="ambient-webgl.js?v=0.3.374"></script>
+  <script type="module" src="app.js?v=0.3.374"></script>
+</body>
+</html>

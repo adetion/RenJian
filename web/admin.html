@@ -1,0 +1,12 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>人间 · 运营看板</title>
+<style>body{font-family:system-ui;background:#f4efe4;color:#2b2118;margin:0;padding:24px;line-height:1.6}input,button{padding:8px;margin:4px}pre{background:#fff;padding:12px;overflow:auto;max-height:60vh;border:1px solid #d8cbb8}</style></head>
+<body><h1>人间 · 运营看板（内部）</h1>
+<p>输入 admin token 后读取统计与举报。此页不对外链接。</p>
+<input id="tok" placeholder="X-Admin-Token" size="40"><button id="load">读取</button>
+<h2>漏斗</h2><pre id="funnel"></pre><h2>事件计数</h2><pre id="stats"></pre><h2>举报</h2><pre id="reports"></pre>
+<script>
+document.getElementById('load').onclick=async()=>{const t=document.getElementById('tok').value.trim();localStorage.setItem('adminTok',t);
+for(const [path,el] of [['/v1/admin/analytics/funnel','funnel'],['/v1/admin/analytics/summary','stats'],['/v1/admin/moderation/reports','reports']]){
+ try{const r=await fetch(path,{headers:{'X-Admin-Token':t}});document.getElementById(el).textContent=JSON.stringify(await r.json(),null,2)}catch(e){document.getElementById(el).textContent=String(e)}}};
+if(localStorage.getItem('adminTok'))document.getElementById('tok').value=localStorage.getItem('adminTok');
+</script></body></html>

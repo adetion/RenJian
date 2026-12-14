@@ -1,0 +1,100 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.11"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Install deps
+        run: |
+          python -m pip install -r requirements.txt -r requirements-dev.txt
+      - name: Unit + API tests (SQLite)
+        env:
+          MOCK_LLM: "1"
+        run: python -m pytest -q
+      - name: HTTP E2E (mock narration)
+        env:
+          MOCK_LLM: "1"
+        run: python scripts/e2e_api.py
+      - name: WS E2E (mock narration)
+        env:
+          MOCK_LLM: "1"
+        run: python scripts/e2e_ws.py
+      - name: PG18 DDL static check
+        env:
+          MOCK_LLM: "1"
+        run: python scripts/check_pg_ddl.py
+      - name: PWA assets + JS syntax
+        run: |
+          python scripts/check_pwa_assets.py
+          for f in web/*.js; do node --check "$f"; done
+
+  postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: jiazu
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install deps
+        run: python -m pip install -r requirements.txt -r requirements-dev.txt
+      - name: Apply migration on PostgreSQL 18
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d jiazu -v ON_ERROR_STOP=1 -f apps/api/migrations/001_init.sql
+      - name: Full suite on PostgreSQL 18
+        env:
+          MOCK_LLM: "1"
+          TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
+        run: python -m pytest -q
+
+  mysql-migrations:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:5.7
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: jiazu
+        ports: ["3306:3306"]
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1 -uroot -proot"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install deps
+        run: python -m pip install -r requirements.txt -r requirements-dev.txt
+      - name: Apply MySQL migration chain (002–022)
+        env:
+          DATABASE_URL: mysql+pymysql://root:root@127.0.0.1:3306/jiazu?charset=utf8mb4
+        run: python scripts/apply_migrations.py

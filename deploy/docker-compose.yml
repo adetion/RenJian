@@ -1,0 +1,77 @@
+# 《人间》本地/单机部署：PostgreSQL 18 + Redis + API(2 worker) + Nginx(PWA)
+#
+#   cp .env.docker.example .env.docker
+#   docker compose -f deploy/docker-compose.yml --env-file .env.docker up -d --build
+#   浏览器打开 http://localhost:8080
+#
+# 说明：镜像构建/运行在本仓库当前环境未执行（本机无 Docker），配置已做 YAML 校验与静态审阅。
+name: jiazu
+
+services:
+  db:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-jiazu}
+      POSTGRES_USER: ${POSTGRES_USER:-jiazu}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?请设置 POSTGRES_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ../apps/api/migrations/001_init.sql:/docker-entrypoint-initdb.d/001_init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-jiazu} -d ${POSTGRES_DB:-jiazu}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.api
+    restart: unless-stopped
+    environment:
+      APP_ENV: ${APP_ENV:-prod}
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-jiazu}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-jiazu}
+      DB_AUTO_CREATE: "0"
+      REDIS_URL: redis://redis:6379/0
+      SECRET_KEY: ${SECRET_KEY:?请设置 SECRET_KEY}
+      ADMIN_TOKEN: ${ADMIN_TOKEN:?请设置 ADMIN_TOKEN}
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      DEEPSEEK_MODEL: ${DEEPSEEK_MODEL:-deepseek-flash}
+      MOCK_LLM: ${MOCK_LLM:-0}
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    expose:
+      - "8000"
+
+  web:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.web
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_started
+    ports:
+      - "${WEB_PORT:-8080}:80"
+
+volumes:
+  pgdata:
+  redisdata:

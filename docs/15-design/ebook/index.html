@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="paper">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="《人间·宝藏》第一赛季网页版电子书：一本被写成书的藏宝图。免费、非商业、非卖品。">
+  <meta name="theme-color" content="#f4ecd8">
+  <title>人间·宝藏 · 第一赛季</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%239e2b25'/%3E%3Ctext x='16' y='22' font-size='18' text-anchor='middle' fill='%23f8eed7'%3E%E8%97%8F%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">跳到正文</a>
+
+  <div class="app" id="app">
+    <header class="topbar">
+      <button class="icon-btn menu-btn" id="menuBtn" type="button" aria-label="打开目录" aria-expanded="false" aria-controls="sidebar">
+        <span class="menu-lines" aria-hidden="true"></span>
+        <span class="menu-text">目录</span>
+      </button>
+
+      <a class="brand" href="#/cover" aria-label="人间·宝藏 封面">
+        <span class="brand-mark" aria-hidden="true">藏</span>
+        <span class="brand-title">人间·宝藏</span>
+        <span class="brand-sub">THE TREASURE OF RENJIAN</span>
+      </a>
+
+      <div class="top-actions">
+        <button class="icon-btn" id="searchBtn" type="button" aria-label="检索藏宝点">检索</button>
+        <button class="icon-btn" id="themeBtn" type="button" aria-label="切换夜读模式">夜读</button>
+      </div>
+      <div class="progress" aria-hidden="true"><span id="progressBar"></span></div>
+    </header>
+
+    <aside class="sidebar" id="sidebar" aria-label="全书目录">
+      <div class="sidebar-head">
+        <div class="sidebar-kicker">第一赛季 · 西周元年</div>
+        <div class="sidebar-title">人间·宝藏</div>
+        <div class="sidebar-code" id="sidebarCode">试读编号 · 生成中</div>
+        <button class="text-btn" id="copyCodeBtn" type="button">复制编号</button>
+      </div>
+      <nav class="toc" id="toc" aria-label="目录"></nav>
+      <div class="sidebar-foot">
+        <div>免费 · 非卖品 · 不进入商业发行</div>
+        <div>AI 辅助 · 人工校订</div>
+      </div>
+    </aside>
+
+    <div class="scrim" id="scrim" hidden></div>
+
+    <main class="main" id="main" tabindex="-1">
+      <div id="view" class="view" aria-live="polite"></div>
+    </main>
+
+    <footer class="bottombar" id="bottombar">
+      <button class="nav-btn" id="prevBtn" type="button" aria-label="上一页">← 上一页</button>
+      <div class="page-meter">
+        <span id="pageIndicator">封面</span>
+        <span class="meter-line" aria-hidden="true"><span id="meterFill"></span></span>
+      </div>
+      <button class="nav-btn" id="nextBtn" type="button" aria-label="下一页">下一页 →</button>
+    </footer>
+  </div>
+
+  <div class="search-modal" id="searchModal" role="dialog" aria-modal="true" aria-labelledby="searchTitle" hidden>
+    <div class="search-panel">
+      <div class="search-head">
+        <h2 id="searchTitle">检索</h2>
+        <button class="icon-btn" id="closeSearchBtn" type="button" aria-label="关闭检索">关闭</button>
+      </div>
+      <label class="search-label" for="searchInput">输入地名、旧物、人名或一句话</label>
+      <input class="search-input" id="searchInput" type="search" autocomplete="off" placeholder="例如：井台、田契、上一赛季……">
+      <div class="search-hint">检索 100 个藏宝点、21 幅图、7 问；不含内部触发与答案。</div>
+      <div class="search-results" id="searchResults" role="listbox" aria-label="检索结果"></div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <noscript>
+    <div class="noscript">《人间·宝藏》网页版需要启用 JavaScript。所有内容均为免费、非商业；无付费入口。</div>
+  </noscript>
+
+  <script src="data/book.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

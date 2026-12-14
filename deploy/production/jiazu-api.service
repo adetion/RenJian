@@ -1,0 +1,21 @@
+# /etc/systemd/system/jiazu-api.service
+[Unit]
+Description=Jiazu Renjian API
+After=network.target docker.service redis.service
+Wants=docker.service
+
+[Service]
+User=jiazu
+Group=jiazu
+WorkingDirectory=/opt/jiazu/app
+EnvironmentFile=/opt/jiazu/.env
+Environment=PYTHONPATH=/opt/jiazu/app/packages/kernel:/opt/jiazu/app/apps/api
+# Gunicorn 负责 worker 进程监管：worker 被杀后自动补回，不依赖整服务重启。
+# 4C/15G 实测 3 workers 在 30 并发下 p95 优于 2 workers。
+ExecStart=/opt/jiazu/venv/bin/gunicorn jiazu_api.main:app --chdir /opt/jiazu/app/apps/api --worker-class uvicorn.workers.UvicornWorker --workers 3 --bind 127.0.0.1:8010 --timeout 120 --graceful-timeout 30 --access-logfile - --error-logfile -
+Restart=always
+RestartSec=3
+LimitNOFILE=65535
+
+[Install]
+WantedBy=multi-user.target

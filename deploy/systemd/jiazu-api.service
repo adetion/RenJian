@@ -1,0 +1,60 @@
+# =============================================================================
+# 《人间》API 服务（FastAPI + Uvicorn）—— 已废弃（legacy 蓝图）
+# -----------------------------------------------------------------------------
+# 现网（renjian.wop.cc）实际使用 gunicorn 3 workers + MySQL 5.7，见：
+#   deploy/production/jiazu-api.service   （gunicorn，监听 127.0.0.1:8010）
+#   deploy/production/nginx-renjian-https.conf  （443 -> 8010）
+# 本文件保留仅作 PG18 + uvicorn 的旧蓝图参考，不要再在现网主机上安装，
+# 否则会把可用单元覆盖成 8000/postgres，nginx 指错端口，watchdog 每 20s 重启一次。
+# 日志走 journald：journalctl -u jiazu-api -f
+# =============================================================================
+[Unit]
+Description=Jiazu API (FastAPI/Uvicorn) - 《人间》
+Documentation=file:///opt/jiazu/app/README-DEV.md
+After=network-online.target postgresql-18.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=jiazu
+Group=jiazu
+WorkingDirectory=/opt/jiazu/app/apps/api
+
+# 环境变量：真实密钥只存在 /opt/jiazu/.env（600），不入仓库。
+# 注意：EnvironmentFile 中的同名变量会覆盖下方 Environment= 的默认值。
+EnvironmentFile=/opt/jiazu/.env
+Environment=PYTHONUNBUFFERED=1
+Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=PYTHONPATH=/opt/jiazu/app/packages/kernel:/opt/jiazu/app/apps/api
+Environment=JIAZU_WORKERS=2
+
+# 只监听回环地址：外部流量一律经 Nginx 反代（TLS 与限流在 Nginx 做）
+# --proxy-headers + --forwarded-allow-ips：信任本机 Nginx 传来的 X-Forwarded-*
+ExecStart=/opt/jiazu/venv/bin/python -m uvicorn jiazu_api.main:app \
+    --host 127.0.0.1 \
+    --port 8000 \
+    --workers ${JIAZU_WORKERS} \
+    --proxy-headers \
+    --forwarded-allow-ips=127.0.0.1 \
+    --timeout-keep-alive 65
+
+Restart=always
+RestartSec=3
+KillSignal=SIGTERM
+TimeoutStopSec=30
+
+# 日志：journald（结构化 JSON 由应用侧输出到 stdout）
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=jiazu-api
+
+# 资源与安全（保守强度，避免影响 Python 常规运行）
+LimitNOFILE=65535
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+ReadWritePaths=/opt/jiazu
+
+[Install]
+WantedBy=multi-user.target
